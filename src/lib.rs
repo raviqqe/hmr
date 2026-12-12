@@ -67,8 +67,9 @@ impl Module {
 
         // All lock functions used here must be asynchronous.
         if let Ok(mut content) = self.next.try_write()
-            && let Some(content) = take(&mut *content)
+            && content.is_some()
             && let Ok(mut current) = self.current.try_write()
+            && let Some(content) = take(&mut *content)
         {
             *current = content;
         }
@@ -80,11 +81,31 @@ impl Module {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs::write, thread::sleep, time::Duration};
 
     #[test]
     fn load_file() {
         static FOO: Module = Module::new("test/foo.txt");
 
         assert_eq!(&*FOO.load(), "foo\n".as_bytes());
+    }
+
+    #[test]
+    fn reload_file_after_guard_drop() {
+        const PATH: &str = "test/bar.txt";
+        static BAR: Module = Module::new(PATH);
+
+        let guard = BAR.load();
+
+        write(PATH, "baz\n").unwrap();
+        sleep(Duration::from_millis(100));
+
+        assert_eq!(&*BAR.load(), "bar\n".as_bytes());
+
+        drop(guard);
+
+        assert_eq!(&*BAR.load(), "baz\n".as_bytes());
+
+        write(PATH, "bar\n").unwrap();
     }
 }
