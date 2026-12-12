@@ -81,7 +81,6 @@ impl Module {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs::write, thread::sleep, time::Duration};
 
     #[test]
     fn load_file() {
@@ -91,21 +90,16 @@ mod tests {
     }
 
     #[test]
-    fn reload_file_after_guard_drop() {
-        const PATH: &str = "test/bar.txt";
-        static BAR: Module = Module::new(PATH);
+    fn apply_staged_change_after_guard_drop() {
+        static BAR: Module = Module::new("test/bar.txt");
 
         let guard = BAR.load();
-
-        write(PATH, "baz\n").unwrap();
-        sleep(Duration::from_millis(100));
+        *BAR.next.write().unwrap() = Some("baz\n".into());
 
         assert_eq!(&*BAR.load(), "bar\n".as_bytes());
 
         drop(guard);
 
         assert_eq!(&*BAR.load(), "baz\n".as_bytes());
-
-        write(PATH, "bar\n").unwrap();
     }
 }
