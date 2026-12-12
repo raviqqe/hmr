@@ -67,8 +67,9 @@ impl Module {
 
         // All lock functions used here must be asynchronous.
         if let Ok(mut content) = self.next.try_write()
-            && let Some(content) = take(&mut *content)
+            && content.is_some()
             && let Ok(mut current) = self.current.try_write()
+            && let Some(content) = take(&mut *content)
         {
             *current = content;
         }
@@ -86,5 +87,19 @@ mod tests {
         static FOO: Module = Module::new("test/foo.txt");
 
         assert_eq!(&*FOO.load(), "foo\n".as_bytes());
+    }
+
+    #[test]
+    fn apply_staged_change_after_guard_drop() {
+        static BAR: Module = Module::new("test/bar.txt");
+
+        let guard = BAR.load();
+        *BAR.next.write().unwrap() = Some("baz\n".into());
+
+        assert_eq!(&*BAR.load(), "bar\n".as_bytes());
+
+        drop(guard);
+
+        assert_eq!(&*BAR.load(), "baz\n".as_bytes());
     }
 }
