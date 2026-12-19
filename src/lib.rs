@@ -81,25 +81,41 @@ impl Module {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::write;
+    use tempfile::{TempDir, tempdir};
+
+    fn create_module(content: &[u8]) -> (&'static Module, TempDir) {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("foo.txt");
+
+        write(&path, content).unwrap();
+
+        (
+            Box::leak(Box::new(Module::new(
+                path.to_str().unwrap().to_owned().leak(),
+            ))),
+            directory,
+        )
+    }
 
     #[test]
     fn load_file() {
-        static FOO: Module = Module::new("test/foo.txt");
+        let (module, _directory) = create_module(b"foo\n");
 
-        assert_eq!(&*FOO.load(), "foo\n".as_bytes());
+        assert_eq!(&*module.load(), b"foo\n");
     }
 
     #[test]
     fn apply_staged_change_after_guard_drop() {
-        static BAR: Module = Module::new("test/bar.txt");
+        let (module, _directory) = create_module(b"bar\n");
 
-        let guard = BAR.load();
-        *BAR.next.write().unwrap() = Some("baz\n".into());
+        let guard = module.load();
+        *module.next.write().unwrap() = Some(b"baz\n".into());
 
-        assert_eq!(&*BAR.load(), "bar\n".as_bytes());
+        assert_eq!(&*module.load(), b"bar\n");
 
         drop(guard);
 
-        assert_eq!(&*BAR.load(), "baz\n".as_bytes());
+        assert_eq!(&*module.load(), b"baz\n");
     }
 }
