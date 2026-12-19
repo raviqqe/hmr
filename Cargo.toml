@@ -9,6 +9,9 @@ license = "MIT"
 [dependencies]
 notify = "9.0.0"
 
+[dev-dependencies]
+tempfile = "3.27.0"
+
 [lints.rust]
 missing_docs = "deny"
 warnings = "deny"
